@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin | ZAKARIA CREATES</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#141414;--line:#302a20;--gold:#d8b978;--text:#f4efe5;--muted:#a9a397;--red:#e29b8d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif}a{color:var(--gold)}button,input,select{font:inherit}.shell{max-width:1180px;margin:auto;padding:28px 20px 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:32px}.brand{letter-spacing:.18em;font-size:12px;color:var(--gold)}h1,h2,h3{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(2rem,5vw,3rem);margin:8px 0}p{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);padding:clamp(22px,4vw,36px);border-radius:3px}.auth{max-width:470px;margin:9vh auto}.field{display:grid;gap:7px;margin:16px 0}.field label{font-size:12px;color:var(--gold);letter-spacing:.08em;text-transform:uppercase}.field input,.field select,.search{width:100%;padding:13px 14px;background:#090909;color:var(--text);border:1px solid var(--line);border-radius:2px}.btn{border:1px solid var(--gold);background:var(--gold);color:#17130d;padding:12px 18px;font-weight:650;cursor:pointer}.btn.secondary{background:transparent;color:var(--gold)}.btn:disabled{opacity:.55;cursor:wait}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.notice{min-height:24px;color:var(--gold);font-size:13px}.notice.error{color:var(--red)}.hidden{display:none!important}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.stat{background:var(--panel);border:1px solid var(--line);padding:20px}.stat strong{display:block;font:2rem Georgia,serif;color:var(--gold)}.toolbar{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.toolbar>*{flex:1;min-width:190px}.tablewrap{overflow-x:auto;border:1px solid var(--line)}table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;padding:14px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);background:#111}td small{display:block;color:var(--muted);margin-top:4px}td select{background:#090909;color:var(--text);border:1px solid var(--line);padding:8px}.pill{font-size:11px;color:var(--gold);border:1px solid var(--line);padding:4px 8px;white-space:nowrap}.detail{white-space:pre-wrap;max-width:260px;overflow-wrap:anywhere;color:var(--muted)}.footer{margin-top:25px;color:var(--muted);font-size:12px}@media(max-width:650px){.top{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:1fr 1fr}.shell{padding-inline:14px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<main class="shell">
+<header class="top"><div><div class="brand">ZAKARIA CREATES / PRIVATE</div><div style="color:var(--muted);font-size:12px">PROJECT INQUIRY ADMIN</div></div><div class="row"><a href="./">View website</a><button id="logout" class="btn secondary hidden" type="button">Sign out</button></div></header>
+<section id="auth" class="panel auth">
+<div class="brand">PRIVATE ACCESS</div><h1>Welcome back.</h1><p>Sign in with the authorised creator account to manage brand enquiries.</p>
+<form id="login-form">
+<div class="field"><label for="email">Admin email</label><input id="email" type="email" autocomplete="username" value="Sakariya@live.com" required></div>
+<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required></div>
+<div class="row"><button class="btn" type="submit">Sign in</button><button id="create-account" class="btn secondary" type="button">Create admin account</button></div>
+</form>
+<p><button id="reset-password" class="btn secondary" type="button">Send password reset link</button></p>
+<div id="auth-message" class="notice" role="status" aria-live="polite"></div>
+<p style="font-size:12px">Account access is restricted by database policies to the authorised email address. Email confirmation may be required.</p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="row" style="justify-content:space-between"><div><div class="brand">YOUR PIPELINE</div><h1>Brand enquiries</h1><p id="signed-in-as"></p></div><button id="refresh" class="btn secondary" type="button">Refresh enquiries</button></div>
+<div class="stats"><div class="stat"><strong id="total-count">0</strong><span>Total enquiries</span></div><div class="stat"><strong id="new-count">0</strong><span>New enquiries</span></div><div class="stat"><strong id="active-count">0</strong><span>In progress</span></div></div>
+<div class="toolbar"><input id="search" class="search" type="search" placeholder="Search name, brand, email…"><select id="filter" class="search"><option value="all">All statuses</option><option value="new">New</option><option value="contacted">Contacted</option><option value="in_progress">In progress</option><option value="closed">Closed</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Received</th><th>Contact</th><th>Brand / project</th><th>Brief</th><th>Budget / usage</th><th>Status</th></tr></thead><tbody id="inquiries"><tr><td colspan="6">Loading enquiries…</td></tr></tbody></table></div>
+<div id="dashboard-message" class="notice" role="status" aria-live="polite"></div>
+</section>
+<div class="footer">Private admin area. Do not share this page or your password. Enquiry records are protected by Supabase Row Level Security.</div>
+</main>
+<script>
+(() => {
+ const SUPABASE_URL = "https://yypupodfdvpwpydpwmls.supabase.co";
+ const SUPABASE_KEY = "sb_publishable_x-_gTZcLDQ14jLM1k3j03w_dNLU1okn";
+ const ADMIN_EMAIL = "sakariya@live.com";
+ const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+ const $ = id => document.getElementById(id);
+ let rows = [];
+ const authMessage = (message, error=false) => { $("auth-message").textContent=message; $("auth-message").classList.toggle("error",error); };
+ const dashMessage = (message, error=false) => { $("dashboard-message").textContent=message; $("dashboard-message").classList.toggle("error",error); };
+ const showDashboard = async session => {
+   if (!session) { $("auth").classList.remove("hidden"); $("dashboard").classList.add("hidden"); $("logout").classList.add("hidden"); return; }
+   const email=(session.user.email||"").toLowerCase();
+   if(email!==ADMIN_EMAIL){await client.auth.signOut();authMessage("This account is not authorised for the admin area.",true);return;}
+   $("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.remove("hidden");$("signed-in-as").textContent="Signed in as "+session.user.email;
+   await loadRows();
+ };
+ const esc = value => String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const pretty = status => ({new:"New",contacted:"Contacted",in_progress:"In progress",closed:"Closed"}[status]||status);
+ function render(){
+   const term=$("search").value.trim().toLowerCase(), status=$("filter").value;
+   const filtered=rows.filter(r=>(status==="all"||r.status===status)&&[r.name,r.email,r.brand,r.project_type,r.details].join(" ").toLowerCase().includes(term));
+   $("total-count").textContent=rows.length;
+   $("new-count").textContent=rows.filter(r=>r.status==="new").length;
+   $("active-count").textContent=rows.filter(r=>r.status==="in_progress").length;
+   $("inquiries").innerHTML=filtered.length?filtered.map(r=>'<tr><td>'+new Date(r.created_at).toLocaleString()+'</td><td><strong>'+esc(r.name)+'</strong><small><a href="mailto:'+encodeURIComponent(r.email)+'">'+esc(r.email)+'</a></small></td><td><strong>'+esc(r.brand)+'</strong><small>'+esc(r.project_type)+'</small></td><td><div class="detail">'+esc(r.details||r.deliverables||"No extra details supplied")+'</div><small>'+esc(r.deliverables||"")+(r.timeline?" · "+esc(r.timeline):"")+'</small></td><td>'+esc(r.budget||"Not specified")+'<small>'+esc(r.usage||"Usage to be discussed")+'</small></td><td><select aria-label="Status for '+esc(r.brand)+'" data-id="'+esc(r.id)+'"><option value="new" '+(r.status==="new"?"selected":"")+'>New</option><option value="contacted" '+(r.status==="contacted"?"selected":"")+'>Contacted</option><option value="in_progress" '+(r.status==="in_progress"?"selected":"")+'>In progress</option><option value="closed" '+(r.status==="closed"?"selected":"")+'>Closed</option></select></td></tr>').join(""):'<tr><td colspan="6">No matching enquiries.</td></tr>';
+ }
+ async function loadRows(){
+   dashMessage("Loading…");
+   const {data,error}=await client.from("project_inquiries").select("id,created_at,name,email,brand,project_type,deliverables,timeline,budget,usage,details,status").order("created_at",{ascending:false}).limit(250);
+   if(error){dashMessage("Could not load enquiries: "+error.message,true);return;}
+   rows=data||[];render();dashMessage(rows.length+" enquiry record(s) loaded.");
+ }
+ $("login-form").addEventListener("submit",async e=>{e.preventDefault();const email=$("email").value.trim().toLowerCase();if(email!==ADMIN_EMAIL){authMessage("Use the authorised admin email address.",true);return;}authMessage("Signing in…");const {data,error}=await client.auth.signInWithPassword({email,password:$("password").value});if(error){authMessage(error.message,true);return;}await showDashboard(data.session);});
+ $("create-account").addEventListener("click",async()=>{const email=$("email").value.trim().toLowerCase();const password=$("password").value;if(email!==ADMIN_EMAIL){authMessage("Admin account creation is restricted to the authorised email.",true);return;}if(password.length<8){authMessage("Choose a password with at least 8 characters first.",true);return;}authMessage("Creating account…");const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("?")[0]}});if(error){authMessage(error.message,true);return;}authMessage(data.session?"Account created. You are signed in.":"Account created. Check your email to confirm the address, then sign in.");if(data.session)await showDashboard(data.session);});
+ $("reset-password").addEventListener("click",async()=>{const email=$("email").value.trim().toLowerCase();if(email!==ADMIN_EMAIL){authMessage("Use the authorised admin email address.",true);return;}const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("?")[0]});authMessage(error?error.message:"If the account exists, a password reset email has been sent.",!!error);});
+ $("logout").addEventListener("click",async()=>{await client.auth.signOut();rows=[];await showDashboard(null);});
+ $("refresh").addEventListener("click",loadRows);$("search").addEventListener("input",render);$("filter").addEventListener("change",render);
+ $("inquiries").addEventListener("change",async e=>{const select=e.target.closest("select[data-id]");if(!select)return;select.disabled=true;const {error}=await client.from("project_inquiries").update({status:select.value}).eq("id",select.dataset.id);select.disabled=false;if(error){dashMessage("Could not update status: "+error.message,true);return;}const item=rows.find(r=>r.id===select.dataset.id);if(item)item.status=select.value;render();dashMessage("Status updated.");});
+ client.auth.getSession().then(({data})=>showDashboard(data.session));
+ client.auth.onAuthStateChange((_event,session)=>{if(!session){$("dashboard").classList.add("hidden");$("auth").classList.remove("hidden");$("logout").classList.add("hidden");}});
+})();
+</script>
+</body></html>
