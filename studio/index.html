@@ -31,7 +31,7 @@
  <div class="side-note"><b>Production principle</b>Plan first. Lock product identity. Get client approval before paid generation or publishing.</div>
 </aside>
 <main>
- <header class="top"><div><div class="eyebrow">Cinematic luxury · UGC · Commercials</div><h1 id="pageTitle">Your creative workspace</h1></div><div class="top-right"><span class="pill" id="authState">Not signed in</span><input id="authEmail" type="email" placeholder="Your email" aria-label="Email for sign-in" style="max-width:180px;background:#090909;border:1px solid var(--line);border-radius:6px;padding:9px;color:var(--cream)"><button class="btn secondary" id="signInBtn">Send sign-in code</button><input id="authToken" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Email code" aria-label="Email verification code" hidden style="max-width:120px;background:#090909;border:1px solid var(--line);border-radius:6px;padding:9px;color:var(--cream)"><button class="btn secondary" id="verifyCodeBtn" hidden>Verify code</button><button class="btn ghost" id="signOutBtn" hidden>Sign out</button><span class="pill" id="activeProjectPill">No project selected</span><button class="btn" id="newProjectTop">＋ New project</button></div></header>
+ <header class="top"><div><div class="eyebrow">Cinematic luxury · UGC · Commercials</div><h1 id="pageTitle">Your creative workspace</h1></div><div class="top-right"><span class="pill" id="authState">Not signed in</span><input id="authEmail" type="email" placeholder="Your email" aria-label="Email for sign-in" style="max-width:180px;background:#090909;border:1px solid var(--line);border-radius:6px;padding:9px;color:var(--cream)"><button class="btn secondary" id="signInBtn">Send sign-in code</button><input id="authOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" aria-label="Email sign-in code" hidden style="width:125px;background:#090909;border:1px solid var(--line);border-radius:6px;padding:9px;color:var(--cream)"><button class="btn secondary" id="verifyOtpBtn" hidden>Verify code</button><button class="btn ghost" id="signOutBtn" hidden>Sign out</button><span class="pill" id="activeProjectPill">No project selected</span><button class="btn" id="newProjectTop">＋ New project</button></div></header>
 
  <section class="view active" id="view-dashboard">
   <div class="welcome"><div><div class="eyebrow">Welcome to your studio</div><h2>Ideas into cinematic stories.</h2><p>Build a client brief, lock the product details, plan each shot and prepare copy-ready prompts for your chosen video model.</p></div><button class="btn" data-goto="brief">Start a project →</button></div>
@@ -150,25 +150,27 @@ async function cloudSave(p){
 async function sendMagicLink(){
  if(!cloud)return toast("Supabase client did not load.");
  const email=$("authEmail").value.trim();if(!email)return toast("Enter your email first.");
- const {error}=await cloud.auth.signInWithOtp({email});
+ const {error}=await cloud.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
  if(error)return toast("Sign-in error: "+error.message);
- $("authToken").hidden=false;$("verifyCodeBtn").hidden=false;
- toast("Sign-in code sent. Check your email.");
+ $("authOtp").hidden=false;$("verifyOtpBtn").hidden=false;
+ $("authOtp").focus();
+ toast("6-digit sign-in code sent. Check your inbox and spam folder.");
 }
-async function verifyEmailCode(){
+async function verifyEmailOtp(){
  if(!cloud)return toast("Supabase client did not load.");
- const email=$("authEmail").value.trim();const token=$("authToken").value.trim();
- if(!email||!token)return toast("Enter your email and the code from your email.");
- const {error}=await cloud.auth.verifyOtp({email,token,type:"email"});
- if(error)return toast("Verification error: "+error.message);
- $("authToken").hidden=true;$("verifyCodeBtn").hidden=true;
- toast("Email verified. Signing you in…");
+ const email=$("authEmail").value.trim(),token=$("authOtp").value.trim();
+ if(!email)return toast("Enter the same email address first.");
+ if(!/^\d{6}$/.test(token))return toast("Enter the 6-digit code from your email.");
+ const {data,error}=await cloud.auth.verifyOtp({email,token,type:"email"});
+ if(error)return toast("Code verification failed: "+error.message);
+ currentUser=data.user||data.session?.user||null;
+ if(currentUser){$("authState").textContent=currentUser.email||"Signed in";$("signInBtn").hidden=true;$("authEmail").hidden=true;$("authOtp").hidden=true;$("verifyOtpBtn").hidden=true;$("signOutBtn").hidden=false;await cloudLoad();toast("You are signed in.");}
 }
 async function initAuth(){
  if(!cloud){$("authState").textContent="Cloud unavailable";return}
  const {data}=await cloud.auth.getSession();currentUser=data.session?.user||null;
  if(currentUser)await cloudLoad();
- cloud.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser)cloudLoad();else{$("authState").textContent="Not signed in";$("signInBtn").hidden=false;$("authEmail").hidden=false;$("signOutBtn").hidden=true}});
+ cloud.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser)cloudLoad();else{$("authState").textContent="Not signed in";$("signInBtn").hidden=false;$("authEmail").hidden=false;$("authOtp").hidden=true;$("verifyOtpBtn").hidden=true;$("signOutBtn").hidden=true}});
 }
 const defaults=[
  {title:"Hook",purpose:"Stop the scroll",action:"A striking opening visual introduces the product",framing:"Extreme close-up",camera:"Slow controlled push-in",lighting:"Sculpted studio key light and subtle rim light",duration:"3 seconds",audio:"Subtle cinematic impact"},
@@ -211,7 +213,7 @@ function exportCurrent(){const p=active();if(!p)return toast("Select or create a
 function exportAll(){exportJSON({studio:"Zakaria Creates AI Studio",version:1,exportedAt:new Date().toISOString(),workspace:state},"zakaria-creates-workspace.json")}
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.goto)));
-$("signInBtn").addEventListener("click",sendMagicLink);$("verifyCodeBtn").addEventListener("click",verifyEmailCode);
+$("signInBtn").addEventListener("click",sendMagicLink);\n$("verifyOtpBtn").addEventListener("click",verifyEmailOtp);\n$("authOtp").addEventListener("keydown",e=>{if(e.key==="Enter")verifyEmailOtp()});
 $("signOutBtn").addEventListener("click",async()=>{const {error}=await cloud.auth.signOut();if(error)toast(error.message);else toast("Signed out")});
 $("newProjectTop").addEventListener("click",()=>{state.activeId=null;state.shots=[];state.product={};$("activeProjectPill").textContent="New project";$("briefForm").reset();$("style").value="Cinematic luxury, photorealistic";show("brief")});
 $("briefForm").addEventListener("submit",saveBrief);
