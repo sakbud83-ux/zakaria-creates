@@ -93,22 +93,22 @@
  <section class="view" id="view-prompts">
   <div class="card"><div class="panel-head"><div><h2>Prompt studio</h2><p>Turn the saved brief, product sheet and selected shot into a structured video prompt.</p></div><span class="status">STEP 04</span></div>
    <div class="form-grid">
-    <div class="field"><label for="model">Target model</label><select id="model"><option>Google Flow / Veo</option><option>OpenArt · Vivix W1 (video)</option><option>OpenArt · MiniMax H3 Swift (video)</option><option>Runway</option><option>Kling</option><option>Other video model</option></select></div>
+    <div class="field"><label for="model">Target model</label><select id="model"><option selected>OpenArt · Vivix W1 (video)</option><option>Google Flow / Veo</option><option>OpenArt · MiniMax H3 Swift (video)</option><option>Runway</option><option>Kling</option><option>Other video model</option></select></div>
     <div class="field"><label for="shotSelect">Storyboard shot</label><select id="shotSelect"><option value="">Select a shot</option></select></div>
     <div class="field full"><label for="extraPrompt">Additional creative direction</label><textarea id="extraPrompt" placeholder="Optional camera, mood, motion or environment notes."></textarea></div>
    </div>
-   <div class="actions"><button class="btn" id="generatePrompt">Build prompt</button><button class="btn secondary" id="copyPrompt">Copy prompt</button></div>
+   <div class="actions"><button class="btn" id="generatePrompt">Build prompt</button><button class="btn secondary" id="copyPrompt">Copy prompt for OpenArt</button></div>
    <div class="section-title"><div><h2>Generated prompt</h2><p>Review and adapt this prompt to the selected model's current controls.</p></div></div>
    <div class="output" id="promptOutput">Your structured prompt will appear here.</div>
    <div class="divider"></div>
    <div class="panel-head"><div><h2>Video engine connection</h2><p>Provider readiness and safe handoff.</p></div><span class="status">CONNECTION CHECK</span></div>
-   <div class="project-row"><div><h3>OpenArt · Vivix W1</h3><p>Video generation available through connected OpenArt workspace. 25 credits for a default text-to-video job; 25 credits for image-to-video.</p></div><span class="status">AVAILABLE IN CHAT</span></div>
-   <div class="project-row"><div><h3>OpenArt · MiniMax H3 Swift</h3><p>Video generation available through connected OpenArt workspace. 40 credits for a default job.</p></div><span class="status">AVAILABLE IN CHAT</span></div>
+   <div class="project-row"><div><h3>OpenArt · Vivix W1</h3><p>Connected in this ChatGPT workspace through OpenArt OAuth/MCP. Text-to-video starts at 25 credits for a 5-second 720p clip; confirm the current price before each generation.</p></div><span class="status">CONNECTED IN CHAT</span></div>
+   <div class="project-row"><div><h3>OpenArt · MiniMax H3 Swift</h3><p>Connected in this ChatGPT workspace. A default text-to-video generation currently costs 40 credits; check duration and settings before submitting.</p></div><span class="status">CONNECTED IN CHAT</span></div>
    <div class="project-row"><div><h3>Google Flow / Veo</h3><p>Prompt export supported. Website API connection not configured.</p></div><span class="status">PROMPT ONLY</span></div>
-   <p class="help">Important: OpenArt is connected to this ChatGPT workspace, not yet authenticated inside your website. This dashboard does not spend credits or claim to render video. To enable one-click generation from the website, an official provider API credential and server-side integration must be configured in Supabase Secrets. Never put provider keys in this HTML file.</p>
+   <p class="help">OpenArt connection: OpenArt uses OAuth through its MCP connection; it does not require an API key. This connection is available to ChatGPT, not directly to this standalone website. Workflow: build your shot prompt here, copy it, then ask ChatGPT to “Use OpenArt to generate a video with this prompt” and paste it. Generation spends your connected OpenArt credits only after you submit it in ChatGPT. This studio does not claim to render video itself.</p>
   </div>
  </section>
- <footer class="help" style="padding:25px 0">ZAKARIA CREATES · AI STUDIO · Draft workspace only. No external AI generation or publishing is connected.</footer>
+ <footer class="help" style="padding:25px 0">ZAKARIA CREATES · AI STUDIO · Planning and prompt handoff workspace. OpenArt generation runs through the connected ChatGPT integration.</footer>
 </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
