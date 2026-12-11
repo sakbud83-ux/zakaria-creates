@@ -30,7 +30,7 @@
  <div class="side-note"><b>Production principle</b>Plan first. Lock product identity. Get client approval before paid generation or publishing.</div>
 </aside>
 <main>
- <header class="top"><div><div class="eyebrow">Cinematic luxury · UGC · Commercials</div><h1 id="pageTitle">Your creative workspace</h1></div><div class="top-right"><span class="pill" id="activeProjectPill">No project selected</span><button class="btn" id="newProjectTop">＋ New project</button></div></header>
+ <header class="top"><div><div class="eyebrow">Cinematic luxury · UGC · Commercials</div><h1 id="pageTitle">Your creative workspace</h1></div><div class="top-right"><span class="pill" id="authState">Not signed in</span><input id="authEmail" type="email" placeholder="Your email" aria-label="Email for sign-in" style="max-width:180px;background:#090909;border:1px solid var(--line);border-radius:6px;padding:9px;color:var(--cream)"><button class="btn secondary" id="signInBtn">Email sign-in</button><button class="btn ghost" id="signOutBtn" hidden>Sign out</button><span class="pill" id="activeProjectPill">No project selected</span><button class="btn" id="newProjectTop">＋ New project</button></div></header>
 
  <section class="view active" id="view-dashboard">
   <div class="welcome"><div><div class="eyebrow">Welcome to your studio</div><h2>Ideas into cinematic stories.</h2><p>Build a client brief, lock the product details, plan each shot and prepare copy-ready prompts for your chosen video model.</p></div><button class="btn" data-goto="brief">Start a project →</button></div>
@@ -98,12 +98,52 @@
 </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=> {
 "use strict";
 const KEY="zakariaCreatesStudio.v1";
 const $=id=>document.getElementById(id);
 let state={projects:[],activeId:null,shots:[],product:{}};
+const SUPABASE_URL="https://yypupodfdvpwpydpwmls.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_x-_gTZcLDQ14jLM1k3j03w_dNLU1okn";
+const cloud = window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let currentUser=null, cloudBusy=false;
+async function cloudLoad(){
+ if(!cloud||!currentUser)return;
+ cloudBusy=true;
+ try{
+  const {data,error}=await cloud.from("studio_projects").select("*").order("updated_at",{ascending:false});
+  if(error)throw error;
+  state.projects=(data||[]).map(r=>({...r.brief,id:r.id,name:r.title,client:r.client_name,product:r.product_sheet||{},shots:r.storyboard||[],_cloud:true}));
+  state.activeId=state.projects[0]?.id||null;
+  if(active()){state.shots=active().shots||[];state.product=active().product||{};fillBrief(active());fillProduct()}
+  localStorage.setItem(KEY,JSON.stringify(state));renderDashboard();
+  $("authState").textContent=currentUser.email||"Signed in";
+  $("signInBtn").hidden=true;$("authEmail").hidden=true;$("signOutBtn").hidden=false;
+ }catch(e){toast("Cloud load failed: "+e.message)}
+ finally{cloudBusy=false}
+}
+async function cloudSave(p){
+ if(!cloud||!currentUser||!p||cloudBusy)return;
+ const payload={owner_id:currentUser.id,title:p.name,client_name:p.client||null,status:p.status||"planning",brief:{client:p.client,productName:p.productName,objective:p.objective,audience:p.audience,platform:p.platform,duration:p.duration,format:p.format,message:p.message,cta:p.cta,style:p.style,references:p.references},product_sheet:p.product||{},storyboard:p.shots||[]};
+ const {data,error}=await cloud.from("studio_projects").upsert(payload,{onConflict:"id"}).select("id").single();
+ if(error){toast("Cloud save failed: "+error.message);return}
+ if(data?.id&&p.id!==data.id){p.id=data.id;state.activeId=data.id;localStorage.setItem(KEY,JSON.stringify(state))}
+}
+async function sendMagicLink(){
+ if(!cloud)return toast("Supabase client did not load.");
+ const email=$("authEmail").value.trim();if(!email)return toast("Enter your email first.");
+ const {error}=await cloud.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.href}});
+ if(error)return toast("Sign-in error: "+error.message);
+ toast("Magic link sent. Check your email.");
+}
+async function initAuth(){
+ if(!cloud){$("authState").textContent="Cloud unavailable";return}
+ const {data}=await cloud.auth.getSession();currentUser=data.session?.user||null;
+ if(currentUser)await cloudLoad();
+ cloud.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser)cloudLoad();else{$("authState").textContent="Not signed in";$("signInBtn").hidden=false;$("authEmail").hidden=false;$("signOutBtn").hidden=true}});
+}
 const defaults=[
  {title:"Hook",purpose:"Stop the scroll",action:"A striking opening visual introduces the product",framing:"Extreme close-up",camera:"Slow controlled push-in",lighting:"Sculpted studio key light and subtle rim light",duration:"3 seconds",audio:"Subtle cinematic impact"},
  {title:"Reveal",purpose:"Reveal the product",action:"The product is revealed in its environment",framing:"Medium hero shot",camera:"Smooth lateral slide",lighting:"Premium directional lighting with controlled reflections",duration:"3 seconds",audio:"Soft transition"},
@@ -112,7 +152,7 @@ const defaults=[
  {title:"CTA",purpose:"Close with a clear next step",action:"Stable final product frame with clean space for approved CTA",framing:"Centered product shot",camera:"Locked-off camera",lighting:"Clean premium studio lighting",duration:"3 seconds",audio:"Resolve and fade"}
 ];
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));renderDashboard()}catch(e){toast("Could not save. Export your work and check browser storage.")}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));renderDashboard();if(!cloudBusy&&currentUser)cloudSave(active())}catch(e){toast("Could not save. Export your work and check browser storage.")}}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&Array.isArray(x.projects))state={...state,...x}}catch(e){console.warn("Workspace data could not be read",e)}}
 function active(){return state.projects.find(p=>p.id===state.activeId)||null}
 function show(view){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view));const titles={dashboard:"Your creative workspace",brief:"Create a project brief",product:"Product identity sheet",storyboard:"Build your storyboard",prompts:"Prompt studio"};$("pageTitle").textContent=titles[view]||"AI Studio";if(view==="prompts")refreshShotSelect();if(view==="storyboard")renderShots();window.scrollTo({top:0,behavior:"smooth"})}
@@ -141,6 +181,8 @@ function exportCurrent(){const p=active();if(!p)return toast("Select or create a
 function exportAll(){exportJSON({studio:"Zakaria Creates AI Studio",version:1,exportedAt:new Date().toISOString(),workspace:state},"zakaria-creates-workspace.json")}
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.goto)));
+$("signInBtn").addEventListener("click",sendMagicLink);
+$("signOutBtn").addEventListener("click",async()=>{const {error}=await cloud.auth.signOut();if(error)toast(error.message);else toast("Signed out")});
 $("newProjectTop").addEventListener("click",()=>{state.activeId=null;state.shots=[];state.product={};$("activeProjectPill").textContent="New project";$("briefForm").reset();$("style").value="Cinematic luxury, photorealistic";show("brief")});
 $("briefForm").addEventListener("submit",saveBrief);
 $("clearBrief").addEventListener("click",()=>{$("briefForm").reset();$("style").value="Cinematic luxury, photorealistic"});
@@ -156,7 +198,7 @@ $("generatePrompt").addEventListener("click",buildPrompt);
 $("copyPrompt").addEventListener("click",()=>copy($("promptOutput").textContent));
 $("exportAll").addEventListener("click",exportAll);
 $("projectList").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(!b)return;setActive(b.dataset.open);state.shots=active()?.shots||[];state.product=active()?.product||{};fillProduct();show("brief");toast("Project loaded")});
-load();renderDashboard();if(active()){fillBrief(active());state.shots=active().shots||[];state.product=active().product||{};fillProduct();$("activeProjectPill").textContent=active().name}
+load();renderDashboard();initAuth();if(active()){fillBrief(active());state.shots=active().shots||[];state.product=active().product||{};fillProduct();$("activeProjectPill").textContent=active().name}
 })();
 </script>
 </body>
