@@ -26,6 +26,7 @@
   <button data-view="product"><span class="ico">▣</span> Product sheet</button>
   <button data-view="storyboard"><span class="ico">▤</span> Storyboard</button>
   <button data-view="prompts"><span class="ico">✧</span> Prompt studio</button>
+  <button data-view="assets"><span class="ico">▧</span> Asset library</button>
  </nav>
  <div class="side-note"><b>Production principle</b>Plan first. Lock product identity. Get client approval before paid generation or publishing.</div>
 </aside>
@@ -81,6 +82,14 @@
   </div>
  </section>
 
+ <section class="view" id="view-assets">
+  <div class="card"><div class="panel-head"><div><h2>Private asset library</h2><p>Upload product references, logos, footage and approved documents. Files are private to your signed-in account.</p></div><span class="status">PRIVATE STORAGE</span></div>
+   <div class="field"><label for="assetFiles">Choose assets</label><input id="assetFiles" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/quicktime,application/pdf"><span class="help">Images, MP4/MOV video and PDF · maximum 25 MB per file. Sign in is required.</span></div>
+   <div class="actions"><button class="btn" id="uploadAssets">Upload selected files</button><button class="btn secondary" id="refreshAssets">Refresh library</button></div>
+   <div class="section-title"><div><h2>Project assets</h2><p id="assetProjectHint">Select a project to see its assets.</p></div></div><div id="assetList" class="project-list"><div class="empty">No project selected.</div></div>
+  </div>
+ </section>
+
  <section class="view" id="view-prompts">
   <div class="card"><div class="panel-head"><div><h2>Prompt studio</h2><p>Turn the saved brief, product sheet and selected shot into a structured video prompt.</p></div><span class="status">STEP 04</span></div>
    <div class="form-grid">
@@ -115,7 +124,7 @@ async function cloudLoad(){
  try{
   const {data,error}=await cloud.from("studio_projects").select("*").order("updated_at",{ascending:false});
   if(error)throw error;
-  state.projects=(data||[]).map(r=>({...r.brief,id:r.id,name:r.title,client:r.client_name,product:r.product_sheet||{},shots:r.storyboard||[],_cloud:true}));
+  state.projects=(data||[]).map(r=>({...r.brief,id:r.id,name:r.title,client:r.client_name,product:r.product_sheet||{},shots:r.storyboard||[],assets:r.asset_manifest||[],_cloud:true}));
   state.activeId=state.projects[0]?.id||null;
   if(active()){state.shots=active().shots||[];state.product=active().product||{};fillBrief(active());fillProduct()}
   localStorage.setItem(KEY,JSON.stringify(state));renderDashboard();
@@ -126,10 +135,12 @@ async function cloudLoad(){
 }
 async function cloudSave(p){
  if(!cloud||!currentUser||!p||cloudBusy)return;
- const payload={owner_id:currentUser.id,title:p.name,client_name:p.client||null,status:p.status||"planning",brief:{client:p.client,productName:p.productName,objective:p.objective,audience:p.audience,platform:p.platform,duration:p.duration,format:p.format,message:p.message,cta:p.cta,style:p.style,references:p.references},product_sheet:p.product||{},storyboard:p.shots||[]};
- const {data,error}=await cloud.from("studio_projects").upsert(payload,{onConflict:"id"}).select("id").single();
- if(error){toast("Cloud save failed: "+error.message);return}
- if(data?.id&&p.id!==data.id){p.id=data.id;state.activeId=data.id;localStorage.setItem(KEY,JSON.stringify(state))}
+ const payload={owner_id:currentUser.id,title:p.name,client_name:p.client||null,status:p.status||"planning",brief:{client:p.client,productName:p.productName,objective:p.objective,audience:p.audience,platform:p.platform,duration:p.duration,format:p.format,message:p.message,cta:p.cta,style:p.style,references:p.references},product_sheet:p.product||{},storyboard:p.shots||[],asset_manifest:p.assets||[]};
+ let result;
+ if(p._cloud){result=await cloud.from("studio_projects").update(payload).eq("id",p.id).eq("owner_id",currentUser.id).select("id").single();}
+ else{result=await cloud.from("studio_projects").insert(payload).select("id").single();}
+ if(result.error){toast("Cloud save failed: "+result.error.message);return}
+ if(result.data?.id){p.id=result.data.id;p._cloud=true;state.activeId=p.id;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 }
 async function sendMagicLink(){
  if(!cloud)return toast("Supabase client did not load.");
@@ -155,7 +166,7 @@ function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show")
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));renderDashboard();if(!cloudBusy&&currentUser)cloudSave(active())}catch(e){toast("Could not save. Export your work and check browser storage.")}}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&Array.isArray(x.projects))state={...state,...x}}catch(e){console.warn("Workspace data could not be read",e)}}
 function active(){return state.projects.find(p=>p.id===state.activeId)||null}
-function show(view){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view));const titles={dashboard:"Your creative workspace",brief:"Create a project brief",product:"Product identity sheet",storyboard:"Build your storyboard",prompts:"Prompt studio"};$("pageTitle").textContent=titles[view]||"AI Studio";if(view==="prompts")refreshShotSelect();if(view==="storyboard")renderShots();window.scrollTo({top:0,behavior:"smooth"})}
+function show(view){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view));const titles={dashboard:"Your creative workspace",brief:"Create a project brief",product:"Product identity sheet",storyboard:"Build your storyboard",prompts:"Prompt studio",assets:"Private asset library"};$("pageTitle").textContent=titles[view]||"AI Studio";if(view==="prompts")refreshShotSelect();if(view==="storyboard")renderShots();if(view==="assets")renderAssets();window.scrollTo({top:0,behavior:"smooth"})}
 function setActive(id){state.activeId=id;const p=active();$("activeProjectPill").textContent=p?p.name:"No project selected";if(p){fillBrief(p);state.product=p.product||{};fillProduct();state.shots=p.shots||[]}persist()}
 function fillBrief(p){$("projectName").value=p.name||"";$("client").value=p.client||"";$("productName").value=p.productName||"";$("objective").value=p.objective||"Brand awareness";$("audience").value=p.audience||"";$("platform").value=p.platform||"TikTok + Instagram Reels";$("duration").value=p.duration||"15 seconds";$("format").value=p.format||"9:16 vertical";$("message").value=p.message||"";$("cta").value=p.cta||"";$("style").value=p.style||"Cinematic luxury, photorealistic";$("references").value=p.references||""}
 function readBrief(){return {name:$("projectName").value.trim(),client:$("client").value.trim(),productName:$("productName").value.trim(),objective:$("objective").value,audience:$("audience").value.trim(),platform:$("platform").value,duration:$("duration").value,format:$("format").value,message:$("message").value.trim(),cta:$("cta").value.trim(),style:$("style").value.trim(),references:$("references").value.trim()}}
@@ -177,6 +188,10 @@ function copy(text){if(!text)return toast("Nothing to copy yet.");if(navigator.c
 function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast("Copied to clipboard")}catch(e){toast("Copy unavailable — select the text manually")}a.remove()}
 function exportJSON(data,name){const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 function renderDashboard(){const p=state.projects;$("projectCount").textContent=p.length;$("shotCount").textContent=p.reduce((n,x)=>n+(x.shots||[]).length,0);$("stageCount").textContent=p.length?"Planning":"Planning";const host=$("projectList");host.innerHTML="";if(!p.length){host.innerHTML='<div class="empty"><b>Your first project starts here.</b>Create a brief to see it in your workspace.</div>';return}p.slice(0,8).forEach(x=>{const row=document.createElement("div");row.className="project-row";row.innerHTML='<div><h3>'+esc(x.name)+'</h3><p>'+esc(x.client||"Independent project")+' · '+esc(x.platform||"Platform not set")+' · '+(x.shots||[]).length+' shots</p></div><div style="display:flex;gap:8px;align-items:center"><span class="status">DRAFT</span><button class="btn secondary" data-open="'+esc(x.id)+'">Open</button></div>';host.appendChild(row)});$("activeProjectPill").textContent=active()?.name||"No project selected"}
+function renderAssets(){const p=active(),host=$("assetList");if(!p){$("assetProjectHint").textContent="Select a project to see its assets.";$("assetFiles").disabled=true;$("uploadAssets").disabled=true;host.innerHTML='<div class="empty">Create or open a project first.</div>';return}$("assetFiles").disabled=!currentUser;$("uploadAssets").disabled=!currentUser;$("assetProjectHint").textContent=p.name+" · "+(currentUser?"Signed in":"Sign in to upload and view private files");const assets=p.assets||[];host.innerHTML="";if(!assets.length){host.innerHTML='<div class="empty">No assets uploaded to this project yet.</div>';return}assets.forEach((a,i)=>{const row=document.createElement("div");row.className="project-row";row.innerHTML='<div><h3>'+esc(a.name)+'</h3><p>'+esc(a.type||"File")+' · '+(a.size?Math.round(a.size/1024)+" KB":"")+'</p></div><div style="display:flex;gap:8px;align-items:center"><button class="btn secondary" data-asset-open="'+i+'">Open</button><button class="btn ghost" data-asset-delete="'+i+'">Remove</button></div>';host.appendChild(row)})}
+async function uploadAssets(){const p=active(),files=Array.from($("assetFiles").files||[]);if(!currentUser)return toast("Sign in before uploading.");if(!p)return toast("Create or open a project first.");if(!files.length)return toast("Choose at least one file.");for(const file of files){if(file.size>25*1024*1024){toast(file.name+" exceeds 25 MB.");continue}const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=currentUser.id+"/"+p.id+"/"+Date.now()+"_"+safe;const {error}=await cloud.storage.from("studio-assets").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});if(error){toast("Upload failed: "+error.message);continue}(p.assets||=[]).push({name:file.name,path,type:file.type,size:file.size,uploadedAt:new Date().toISOString()});await cloudSave(p)}$("assetFiles").value="";renderAssets();toast("Upload process finished")}
+async function openAsset(i){const p=active(),a=p?.assets?.[i];if(!a||!cloud||!currentUser)return;const {data,error}=await cloud.storage.from("studio-assets").createSignedUrl(a.path,300);if(error)return toast("Could not open file: "+error.message);window.open(data.signedUrl,"_blank","noopener,noreferrer")}
+async function removeAsset(i){const p=active(),a=p?.assets?.[i];if(!a||!cloud||!currentUser)return;const {error}=await cloud.storage.from("studio-assets").remove([a.path]);if(error)return toast("Could not remove file: "+error.message);p.assets.splice(i,1);await cloudSave(p);persist();renderAssets();toast("Asset removed")}
 function exportCurrent(){const p=active();if(!p)return toast("Select or create a project first.");readShotsFromDOM();p.shots=state.shots;p.product=state.product;exportJSON({studio:"Zakaria Creates AI Studio",version:1,exportedAt:new Date().toISOString(),project:p},"zakaria-creates-"+p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".json")}
 function exportAll(){exportJSON({studio:"Zakaria Creates AI Studio",version:1,exportedAt:new Date().toISOString(),workspace:state},"zakaria-creates-workspace.json")}
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
@@ -195,6 +210,8 @@ $("shots").addEventListener("change",()=>{readShotsFromDOM();const p=active();if
 $("shots").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(!b)return;readShotsFromDOM();state.shots.splice(Number(b.dataset.remove),1);saveShots()});
 $("copyStoryboard").addEventListener("click",()=>{readShotsFromDOM();copy(state.shots.map((s,i)=>["SHOT "+(i+1)+" — "+s.title,"Purpose: "+s.purpose,"Action: "+s.action,"Framing: "+s.framing,"Camera: "+s.camera,"Lighting: "+s.lighting,"Duration: "+s.duration,"Audio: "+s.audio].join("\n")).join("\n\n"))});
 $("generatePrompt").addEventListener("click",buildPrompt);
+$("uploadAssets").addEventListener("click",uploadAssets);$("refreshAssets").addEventListener("click",renderAssets);
+$("assetList").addEventListener("click",e=>{const open=e.target.closest("[data-asset-open]");const del=e.target.closest("[data-asset-delete]");if(open)openAsset(Number(open.dataset.assetOpen));if(del)removeAsset(Number(del.dataset.assetDelete))});
 $("copyPrompt").addEventListener("click",()=>copy($("promptOutput").textContent));
 $("exportAll").addEventListener("click",exportAll);
 $("projectList").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(!b)return;setActive(b.dataset.open);state.shots=active()?.shots||[];state.product=active()?.product||{};fillProduct();show("brief");toast("Project loaded")});
