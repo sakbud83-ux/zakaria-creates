@@ -214,7 +214,8 @@ function exportAll(){exportJSON({studio:"Zakaria Creates AI Studio",version:1,ex
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.goto)));
 $("signInBtn").addEventListener("click",sendMagicLink);
-$("verifyOtpBtn").addEventListener("click",verifyEmailOtp);\n$("authOtp").addEventListener("keydown",e=>{if(e.key==="Enter")verifyEmailOtp()});
+$("verifyOtpBtn").addEventListener("click",verifyEmailOtp);
+$("authOtp").addEventListener("keydown",e=>{if(e.key==="Enter")verifyEmailOtp()});
 $("signOutBtn").addEventListener("click",async()=>{const {error}=await cloud.auth.signOut();if(error)toast(error.message);else toast("Signed out")});
 $("newProjectTop").addEventListener("click",()=>{state.activeId=null;state.shots=[];state.product={};$("activeProjectPill").textContent="New project";$("briefForm").reset();$("style").value="Cinematic luxury, photorealistic";show("brief")});
 $("briefForm").addEventListener("submit",saveBrief);
